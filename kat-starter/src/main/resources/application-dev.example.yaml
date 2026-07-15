@@ -1,8 +1,26 @@
 app:
+  storage:
+    # Keep uploaded files outside the source repository.
+    root: C:/search-library-data/storage
+  ingest:
+    worker:
+      enabled: true
+      poll-interval: 2s
+      lease-duration: 5m
   datasource:
     url: jdbc:postgresql://ipaddr:5432/postgres?currentSchema=db_kat_search_library
     username:
     password:
+  opensearch:
+    url: https://ipaddr:9200
+    # OpenSearch Security plugin credentials.
+    username:
+    password:
+    connect-timeout: 5s
+    socket-timeout: 30s
+    ssl:
+      # Development only. Keep false when the server certificate is trusted.
+      trust-all: false
   redis:
     host:
     port: 6379

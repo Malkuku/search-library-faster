@@ -6,6 +6,10 @@ server:
 spring:
   application:
     name: starter
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 51MB
   profiles:
     active: dev
   datasource:
@@ -25,6 +29,21 @@ spring:
       timeout: ${app.redis.timeout}
 
 app:
+  storage:
+    root: ${SEARCH_LIBRARY_STORAGE_ROOT:${user.home}/.search-library-faster/storage}
+  ingest:
+    worker:
+      enabled: ${APP_INGEST_WORKER_ENABLED:true}
+      poll-interval: ${APP_INGEST_WORKER_POLL_INTERVAL:2s}
+      lease-duration: ${APP_INGEST_WORKER_LEASE_DURATION:5m}
+  opensearch:
+    url: ${app.opensearch.url}
+    username: ${app.opensearch.username}
+    password: ${app.opensearch.password}
+    connect-timeout: ${app.opensearch.connect-timeout:5s}
+    socket-timeout: ${app.opensearch.socket-timeout:30s}
+    ssl:
+      trust-all: ${app.opensearch.ssl.trust-all:false}
   jwt:
     secret: ${app.jwt.secret}
     expiration: ${app.jwt.expiration}

@@ -1,0 +1,127 @@
+package com.kat.system.ingest;
+
+import com.kat.system.config.WorkerProperties;
+import com.kat.system.document.chunk.ChunkingResult;
+import com.kat.system.document.chunk.ContentChunkDraft;
+import com.kat.system.document.chunk.DocumentChunker;
+import com.kat.system.document.chunk.PageText;
+import com.kat.system.document.pdf.PdfPageParser;
+import com.kat.system.entity.DocumentJobEntity;
+import com.kat.system.persistence.IngestContext;
+import com.kat.system.persistence.IngestPersistence;
+import com.kat.system.search.SearchProjectionGateway;
+import com.kat.system.storage.LocalPdfStorage;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+
+import java.io.ByteArrayInputStream;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class IngestJobProcessorTest {
+
+    @Test
+    void completesOnlyAfterStagingPublishingAndPublishedCountVerification() {
+        Fixture fixture = fixture();
+        when(fixture.projections.countStaged(fixture.versionId)).thenReturn(2L);
+        when(fixture.projections.countPublished(fixture.versionId)).thenReturn(2L);
+
+        fixture.processor.process(fixture.job, "worker-1");
+
+        InOrder stages = inOrder(fixture.persistence);
+        for (String stage : List.of("VALIDATING_SOURCE", "PARSING_PDF", "CHUNKING", "PERSISTING_CHUNKS",
+                "STAGING_INDEX", "VERIFYING_INDEX", "ACTIVATING_VERSION", "PUBLISHING_INDEX")) {
+            stages.verify(fixture.persistence).updateStage(fixture.job.getDocumentJobId(), "worker-1", stage, 300L);
+        }
+        InOrder index = inOrder(fixture.projections);
+        index.verify(fixture.projections).ensureIndex();
+        index.verify(fixture.projections).stage(anyList());
+        index.verify(fixture.projections).countStaged(fixture.versionId);
+        index.verify(fixture.projections).publish(fixture.versionId, 2L);
+        index.verify(fixture.projections).countPublished(fixture.versionId);
+    }
+
+    @Test
+    void failsAtPublishingStageWhenPublishedCountIsPartial() {
+        Fixture fixture = fixture();
+        when(fixture.projections.countStaged(fixture.versionId)).thenReturn(2L);
+        when(fixture.projections.countPublished(fixture.versionId)).thenReturn(1L);
+
+        assertThatThrownBy(() -> fixture.processor.process(fixture.job, "worker-1"))
+                .isInstanceOfSatisfying(JobExecutionFailure.class, failure -> {
+                    org.assertj.core.api.Assertions.assertThat(failure.stage()).isEqualTo("PUBLISHING_INDEX");
+                    org.assertj.core.api.Assertions.assertThat(failure.errorCode())
+                            .isEqualTo(IngestErrorCode.INDEX_COUNT_MISMATCH);
+                });
+
+        verify(fixture.projections).publish(fixture.versionId, 2L);
+        verify(fixture.projections).countPublished(fixture.versionId);
+    }
+
+    @Test
+    void explicitlyCancelsWhenDocumentWasDeleted() {
+        Fixture fixture = fixture();
+        fixture.context.setDeletedAt(OffsetDateTime.now());
+
+        assertThatThrownBy(() -> fixture.processor.process(fixture.job, "worker-1"))
+                .isInstanceOfSatisfying(JobExecutionFailure.class, failure -> {
+                    org.assertj.core.api.Assertions.assertThat(failure.stage()).isEqualTo("VALIDATING_SOURCE");
+                    org.assertj.core.api.Assertions.assertThat(failure.errorCode())
+                            .isEqualTo(IngestErrorCode.DOCUMENT_DELETED);
+                });
+
+        verify(fixture.storage, never()).open(anyString());
+        verify(fixture.projections, never()).stage(anyList());
+    }
+
+    private Fixture fixture() {
+        UUID documentId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        DocumentJobEntity job = new DocumentJobEntity();
+        job.setDocumentJobId(UUID.randomUUID());
+        job.setDocumentId(documentId);
+        job.setDocumentVersionId(versionId);
+
+        IngestContext context = new IngestContext();
+        context.setDocumentId(documentId);
+        context.setDocumentVersionId(versionId);
+        context.setTitle("Contract PDF");
+        context.setStorageKey("documents/source.pdf");
+        context.setSourceType("PDF");
+
+        IngestPersistence persistence = mock(IngestPersistence.class);
+        LocalPdfStorage storage = mock(LocalPdfStorage.class);
+        PdfPageParser parser = mock(PdfPageParser.class);
+        DocumentChunker chunker = mock(DocumentChunker.class);
+        SearchProjectionGateway projections = mock(SearchProjectionGateway.class);
+        when(persistence.loadContext(versionId)).thenReturn(context);
+        when(storage.open(context.getStorageKey())).thenReturn(new ByteArrayInputStream(new byte[]{1}));
+        List<PageText> pages = List.of(new PageText(1, "alpha beta"));
+        when(parser.parse(any(ByteArrayInputStream.class))).thenReturn(pages);
+        List<ContentChunkDraft> chunks = List.of(
+                new ContentChunkDraft(UUID.randomUUID(), versionId, "alpha", 0, 0, 5, 1),
+                new ContentChunkDraft(UUID.randomUUID(), versionId, "beta", 1, 6, 10, 1)
+        );
+        when(chunker.chunk(versionId, pages)).thenReturn(new ChunkingResult("alpha beta", chunks));
+        IngestJobProcessor processor = new IngestJobProcessor(
+                persistence, storage, parser, chunker, projections, new WorkerProperties());
+        return new Fixture(documentId, versionId, job, context, persistence, storage, projections, processor);
+    }
+
+    private record Fixture(UUID documentId, UUID versionId, DocumentJobEntity job, IngestContext context,
+                           IngestPersistence persistence, LocalPdfStorage storage,
+                           SearchProjectionGateway projections, IngestJobProcessor processor) {
+    }
+}
