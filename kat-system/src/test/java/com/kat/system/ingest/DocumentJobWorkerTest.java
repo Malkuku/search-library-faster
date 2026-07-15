@@ -27,7 +27,7 @@ class DocumentJobWorkerTest {
         worker.pollOnce();
 
         verify(processor).process(eq(job), anyString());
-        verify(persistence).markSucceeded(eq(job.getDocumentJobId()), anyString());
+        verify(persistence).markSucceeded(eq(UUID.fromString(job.getDocumentJobId())), anyString());
     }
 
     @Test
@@ -66,9 +66,9 @@ class DocumentJobWorkerTest {
 
     private DocumentJobEntity job() {
         DocumentJobEntity job = new DocumentJobEntity();
-        job.setDocumentJobId(UUID.randomUUID());
-        job.setDocumentId(UUID.randomUUID());
-        job.setDocumentVersionId(UUID.randomUUID());
+        job.setDocumentJobId(UUID.randomUUID().toString());
+        job.setDocumentId(UUID.randomUUID().toString());
+        job.setDocumentVersionId(UUID.randomUUID().toString());
         return job;
     }
 }

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class IngestJobProcessor {
@@ -45,7 +46,9 @@ public class IngestJobProcessor {
         try {
             updateStage(job, workerId, stage);
             IngestContext context = activeContext(job);
-            persistence.prepareVersionForProcessing(context.getDocumentId(), context.getDocumentVersionId());
+            UUID documentId = UUID.fromString(context.getDocumentId());
+            UUID versionId = UUID.fromString(context.getDocumentVersionId());
+            persistence.prepareVersionForProcessing(documentId, versionId);
 
             stage = "PARSING_PDF";
             updateStage(job, workerId, stage);
@@ -56,12 +59,11 @@ public class IngestJobProcessor {
 
             stage = "CHUNKING";
             updateStage(job, workerId, stage);
-            ChunkingResult chunking = chunker.chunk(context.getDocumentVersionId(), pages);
+            ChunkingResult chunking = chunker.chunk(versionId, pages);
 
             stage = "PERSISTING_CHUNKS";
             updateStage(job, workerId, stage);
-            persistence.persistChunks(context.getDocumentId(), context.getDocumentVersionId(),
-                    chunking.extractedText(), chunking.chunks());
+            persistence.persistChunks(documentId, versionId, chunking.extractedText(), chunking.chunks());
             ensureNotDeleted(job);
 
             stage = "STAGING_INDEX";
@@ -69,13 +71,13 @@ public class IngestJobProcessor {
             projections.ensureIndex();
             List<SearchChunkProjection> searchChunks = chunking.chunks().stream()
                     .map(chunk -> SearchChunkProjection.from(
-                            context.getDocumentId(), context.getTitle(), context.getSourceType(), chunk))
+                            documentId, context.getTitle(), context.getSourceType(), chunk))
                     .toList();
             projections.stage(searchChunks);
 
             stage = "VERIFYING_INDEX";
             updateStage(job, workerId, stage);
-            long stagedCount = projections.countStaged(context.getDocumentVersionId());
+            long stagedCount = projections.countStaged(versionId);
             if (stagedCount != searchChunks.size()) {
                 throw new IngestException(
                         IngestErrorCode.INDEX_COUNT_MISMATCH,
@@ -86,13 +88,13 @@ public class IngestJobProcessor {
 
             stage = "ACTIVATING_VERSION";
             updateStage(job, workerId, stage);
-            persistence.markReadyAndCurrent(context.getDocumentId(), context.getDocumentVersionId());
+            persistence.markReadyAndCurrent(documentId, versionId);
             ensureNotDeleted(job);
 
             stage = "PUBLISHING_INDEX";
             updateStage(job, workerId, stage);
-            projections.publish(context.getDocumentVersionId(), searchChunks.size());
-            long publishedCount = projections.countPublished(context.getDocumentVersionId());
+            projections.publish(versionId, searchChunks.size());
+            long publishedCount = projections.countPublished(versionId);
             if (publishedCount != searchChunks.size()) {
                 throw new IngestException(
                         IngestErrorCode.INDEX_COUNT_MISMATCH,
@@ -108,7 +110,7 @@ public class IngestJobProcessor {
     }
 
     private IngestContext activeContext(DocumentJobEntity job) {
-        IngestContext context = persistence.loadContext(job.getDocumentVersionId());
+        IngestContext context = persistence.loadContext(UUID.fromString(job.getDocumentVersionId()));
         if (context.getDeletedAt() != null) {
             throw new IngestException(IngestErrorCode.DOCUMENT_DELETED,
                     "Document " + context.getDocumentId() + " was deleted before ingest could continue");
@@ -121,6 +123,6 @@ public class IngestJobProcessor {
     }
 
     private void updateStage(DocumentJobEntity job, String workerId, String stage) {
-        persistence.updateStage(job.getDocumentJobId(), workerId, stage, leaseSeconds);
+        persistence.updateStage(UUID.fromString(job.getDocumentJobId()), workerId, stage, leaseSeconds);
     }
 }

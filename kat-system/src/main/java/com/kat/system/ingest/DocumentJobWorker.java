@@ -40,7 +40,7 @@ public class DocumentJobWorker {
         }
         try {
             processor.process(job, workerId);
-            persistence.markSucceeded(job.getDocumentJobId(), workerId);
+            persistence.markSucceeded(UUID.fromString(job.getDocumentJobId()), workerId);
             log.info("Ingest job succeeded. jobId={}, documentId={}, versionId={}",
                     job.getDocumentJobId(), job.getDocumentId(), job.getDocumentVersionId());
         } catch (JobExecutionFailure failure) {

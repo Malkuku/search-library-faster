@@ -43,7 +43,8 @@ class IngestJobProcessorTest {
         InOrder stages = inOrder(fixture.persistence);
         for (String stage : List.of("VALIDATING_SOURCE", "PARSING_PDF", "CHUNKING", "PERSISTING_CHUNKS",
                 "STAGING_INDEX", "VERIFYING_INDEX", "ACTIVATING_VERSION", "PUBLISHING_INDEX")) {
-            stages.verify(fixture.persistence).updateStage(fixture.job.getDocumentJobId(), "worker-1", stage, 300L);
+            stages.verify(fixture.persistence).updateStage(
+                    UUID.fromString(fixture.job.getDocumentJobId()), "worker-1", stage, 300L);
         }
         InOrder index = inOrder(fixture.projections);
         index.verify(fixture.projections).ensureIndex();
@@ -90,13 +91,13 @@ class IngestJobProcessorTest {
         UUID documentId = UUID.randomUUID();
         UUID versionId = UUID.randomUUID();
         DocumentJobEntity job = new DocumentJobEntity();
-        job.setDocumentJobId(UUID.randomUUID());
-        job.setDocumentId(documentId);
-        job.setDocumentVersionId(versionId);
+        job.setDocumentJobId(UUID.randomUUID().toString());
+        job.setDocumentId(documentId.toString());
+        job.setDocumentVersionId(versionId.toString());
 
         IngestContext context = new IngestContext();
-        context.setDocumentId(documentId);
-        context.setDocumentVersionId(versionId);
+        context.setDocumentId(documentId.toString());
+        context.setDocumentVersionId(versionId.toString());
         context.setTitle("Contract PDF");
         context.setStorageKey("documents/source.pdf");
         context.setSourceType("PDF");

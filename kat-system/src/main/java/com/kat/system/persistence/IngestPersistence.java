@@ -40,23 +40,24 @@ public class IngestPersistence {
 
     @Transactional
     public void createInitial(InitialIngestCommand command) {
-        requireOne(documentMapper.insertInitial(command.documentId(), command.title()), "insert document");
+        requireOne(documentMapper.insertInitial(command.documentId().toString(), command.title()), "insert document");
         requireOne(versionMapper.insertInitial(
-                command.versionId(),
-                command.documentId(),
+                command.versionId().toString(),
+                command.documentId().toString(),
                 command.processingConfig(),
                 command.processingConfigHash(),
                 command.versionFingerprint()
         ), "insert document version");
         requireOne(sourceAssetMapper.insertPdf(
-                command.sourceAssetId(),
-                command.versionId(),
+                command.sourceAssetId().toString(),
+                command.versionId().toString(),
                 command.storageKey(),
                 command.sourceContentHash(),
                 command.originalFilename(),
                 command.byteSize()
         ), "insert source asset");
-        requireOne(jobMapper.insertIngest(command.jobId(), command.documentId(), command.versionId()),
+        requireOne(jobMapper.insertIngest(
+                        command.jobId().toString(), command.documentId().toString(), command.versionId().toString()),
                 "insert ingest job");
     }
 
@@ -67,7 +68,7 @@ public class IngestPersistence {
 
     @Transactional(readOnly = true)
     public IngestContext loadContext(UUID versionId) {
-        IngestContext context = sourceAssetMapper.selectIngestContext(versionId);
+        IngestContext context = sourceAssetMapper.selectIngestContext(versionId.toString());
         if (context == null) {
             throw new IngestException(IngestErrorCode.DATABASE_WRITE_FAILED,
                     "Ingest context not found for version " + versionId);
@@ -77,13 +78,13 @@ public class IngestPersistence {
 
     @Transactional
     public void prepareVersionForProcessing(UUID documentId, UUID versionId) {
-        documentMapper.clearCurrentVersion(documentId, versionId);
-        requireOne(versionMapper.markProcessing(versionId), "mark version PROCESSING");
+        documentMapper.clearCurrentVersion(documentId.toString(), versionId.toString());
+        requireOne(versionMapper.markProcessing(versionId.toString()), "mark version PROCESSING");
     }
 
     @Transactional
     public void updateStage(UUID jobId, String workerId, String stage, long leaseSeconds) {
-        requireOne(jobMapper.updateStage(jobId, workerId, stage, leaseSeconds),
+        requireOne(jobMapper.updateStage(jobId.toString(), workerId, stage, leaseSeconds),
                 "update job stage to " + stage);
     }
 
@@ -94,13 +95,13 @@ public class IngestPersistence {
             throw new IngestException(IngestErrorCode.PDF_NO_TEXT,
                     "Parsed PDF produced no non-empty chunks");
         }
-        requireOne(sourceAssetMapper.updateExtractedText(versionId, extractedText), "persist extracted text");
-        chunkMapper.deleteByVersion(versionId);
+        requireOne(sourceAssetMapper.updateExtractedText(versionId.toString(), extractedText), "persist extracted text");
+        chunkMapper.deleteByVersion(versionId.toString());
         for (ContentChunkDraft draft : chunks) {
             ContentChunkEntity entity = new ContentChunkEntity();
-            entity.setContentChunkId(draft.contentChunkId());
-            entity.setDocumentId(documentId);
-            entity.setDocumentVersionId(versionId);
+            entity.setContentChunkId(draft.contentChunkId().toString());
+            entity.setDocumentId(documentId.toString());
+            entity.setDocumentVersionId(versionId.toString());
             entity.setContent(draft.content());
             entity.setOrdinal(draft.ordinal());
             entity.setStartOffset(draft.startOffset());
@@ -112,13 +113,13 @@ public class IngestPersistence {
 
     @Transactional
     public void markReadyAndCurrent(UUID documentId, UUID versionId) {
-        requireOne(versionMapper.markReady(versionId), "mark version READY");
-        requireOne(documentMapper.markCurrentVersion(documentId, versionId), "switch current version");
+        requireOne(versionMapper.markReady(versionId.toString()), "mark version READY");
+        requireOne(documentMapper.markCurrentVersion(documentId.toString(), versionId.toString()), "switch current version");
     }
 
     @Transactional
     public void markSucceeded(UUID jobId, String workerId) {
-        requireOne(jobMapper.markSucceeded(jobId, workerId), "mark job SUCCEEDED");
+        requireOne(jobMapper.markSucceeded(jobId.toString(), workerId), "mark job SUCCEEDED");
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -144,7 +145,7 @@ public class IngestPersistence {
 
     @Transactional(readOnly = true)
     public DocumentJobEntity findJob(UUID jobId) {
-        return jobMapper.selectJob(jobId);
+        return jobMapper.selectJob(jobId.toString());
     }
 
     private void requireOne(int affectedRows, String action) {

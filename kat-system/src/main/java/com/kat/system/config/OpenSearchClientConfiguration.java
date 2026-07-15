@@ -26,8 +26,13 @@ public class OpenSearchClientConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(OpenSearchClientConfiguration.class);
 
+    @Bean
+    OpenSearchClient openSearchClient(OpenSearchTransport transport) {
+        return new OpenSearchClient(transport);
+    }
+
     @Bean(destroyMethod = "close")
-    OpenSearchClient openSearchClient(OpenSearchProperties properties) throws Exception {
+    OpenSearchTransport openSearchTransport(OpenSearchProperties properties) throws Exception {
         properties.validate();
         URI uri = URI.create(properties.getUrl());
         HttpHost host = new HttpHost(uri.getScheme(), uri.getHost(), uri.getPort());
@@ -66,7 +71,6 @@ public class OpenSearchClientConfiguration {
                     .setDefaultCredentialsProvider(credentials)
                     .setConnectionManager(connectionManager.build());
         });
-        OpenSearchTransport transport = builder.build();
-        return new OpenSearchClient(transport);
+        return builder.build();
     }
 }

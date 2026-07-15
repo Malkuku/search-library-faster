@@ -3,13 +3,12 @@ package com.kat.system.entity;
 import lombok.Data;
 
 import java.time.OffsetDateTime;
-import java.util.UUID;
 
 @Data
 public class DocumentJobEntity {
-    private UUID documentJobId;
-    private UUID documentId;
-    private UUID documentVersionId;
+    private String documentJobId;
+    private String documentId;
+    private String documentVersionId;
     private String jobType;
     private String status;
     private String stage;

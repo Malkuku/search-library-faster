@@ -19,7 +19,9 @@ public record JobStatusResponse(
 ) {
     public static JobStatusResponse from(DocumentJobEntity job) {
         return new JobStatusResponse(
-                job.getDocumentJobId(), job.getDocumentId(), job.getDocumentVersionId(),
+                UUID.fromString(job.getDocumentJobId()),
+                UUID.fromString(job.getDocumentId()),
+                UUID.fromString(job.getDocumentVersionId()),
                 job.getStatus(), job.getStage(), Boolean.TRUE.equals(job.getRetryable()),
                 job.getErrorCode(), job.getErrorMessage(), job.getStartedAt(), job.getFinishedAt()
         );

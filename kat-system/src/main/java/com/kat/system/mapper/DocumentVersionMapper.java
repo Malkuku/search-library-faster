@@ -4,19 +4,18 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
-import java.util.UUID;
-
 public interface DocumentVersionMapper {
 
     @Insert("""
             INSERT INTO db_kat_search_library.document_versions(
               document_version_id, document_id, status, processing_config,
               processing_config_hash, version_fingerprint)
-            VALUES (#{versionId}, #{documentId}, 'PENDING', CAST(#{processingConfig} AS jsonb),
+            VALUES (CAST(#{versionId} AS uuid), CAST(#{documentId} AS uuid),
+                    'PENDING', CAST(#{processingConfig} AS jsonb),
                     #{processingConfigHash}, #{versionFingerprint})
             """)
-    int insertInitial(@Param("versionId") UUID versionId,
-                      @Param("documentId") UUID documentId,
+    int insertInitial(@Param("versionId") String versionId,
+                      @Param("documentId") String documentId,
                       @Param("processingConfig") String processingConfig,
                       @Param("processingConfigHash") String processingConfigHash,
                       @Param("versionFingerprint") String versionFingerprint);
@@ -24,28 +23,28 @@ public interface DocumentVersionMapper {
     @Update("""
             UPDATE db_kat_search_library.document_versions
             SET status = 'PROCESSING', updated_at = now()
-            WHERE document_version_id = #{versionId}
+            WHERE document_version_id = CAST(#{versionId} AS uuid)
             """)
-    int markProcessing(@Param("versionId") UUID versionId);
+    int markProcessing(@Param("versionId") String versionId);
 
     @Update("""
             UPDATE db_kat_search_library.document_versions
             SET status = 'READY', updated_at = now()
-            WHERE document_version_id = #{versionId} AND status = 'PROCESSING'
+            WHERE document_version_id = CAST(#{versionId} AS uuid) AND status = 'PROCESSING'
             """)
-    int markReady(@Param("versionId") UUID versionId);
+    int markReady(@Param("versionId") String versionId);
 
     @Update("""
             UPDATE db_kat_search_library.document_versions
             SET status = 'FAILED', updated_at = now()
-            WHERE document_version_id = #{versionId} AND status <> 'READY'
+            WHERE document_version_id = CAST(#{versionId} AS uuid) AND status <> 'READY'
             """)
-    int markFailed(@Param("versionId") UUID versionId);
+    int markFailed(@Param("versionId") String versionId);
 
     @Update("""
             UPDATE db_kat_search_library.document_versions
             SET status = 'FAILED', updated_at = now()
-            WHERE document_version_id = #{versionId}
+            WHERE document_version_id = CAST(#{versionId} AS uuid)
             """)
-    int forceFailed(@Param("versionId") UUID versionId);
+    int forceFailed(@Param("versionId") String versionId);
 }

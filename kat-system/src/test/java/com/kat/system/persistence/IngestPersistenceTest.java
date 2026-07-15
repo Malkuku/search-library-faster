@@ -25,9 +25,9 @@ class IngestPersistenceTest {
         IngestPersistence persistence = new IngestPersistence(
                 documents, versions, mock(SourceAssetMapper.class), mock(ContentChunkMapper.class), jobs);
         DocumentJobEntity job = new DocumentJobEntity();
-        job.setDocumentJobId(UUID.randomUUID());
-        job.setDocumentId(UUID.randomUUID());
-        job.setDocumentVersionId(UUID.randomUUID());
+        job.setDocumentJobId(UUID.randomUUID().toString());
+        job.setDocumentId(UUID.randomUUID().toString());
+        job.setDocumentVersionId(UUID.randomUUID().toString());
         when(jobs.markFailed(job.getDocumentJobId(), "worker", "PARSING_PDF", false,
                 IngestErrorCode.PDF_NO_TEXT.code(), "no text")).thenReturn(1);
 
