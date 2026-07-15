@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kat.system.mapper.PlansMapper">
+
+    <resultMap id="BaseResultMap" type="com.kat.system.domain.entity.Plans">
+            <id property="planId" column="plan_id" />
+            <result property="userId" column="user_id" />
+            <result property="title" column="title" />
+            <result property="note" column="note" />
+            <result property="priority" column="priority" />
+            <result property="startAt" column="start_at" />
+            <result property="endAt" column="end_at" />
+            <result property="completedAt" column="completed_at" />
+            <result property="status" column="status" />
+            <result property="repeatRule" column="repeat_rule" typeHandler="com.kat.system.typehandler.JsonbTypeHandler" />
+            <result property="listId" column="list_id" />
+            <result property="displayParentPlanId" column="display_parent_plan_id" />
+            <result property="displayOrder" column="display_order" />
+            <result property="meta" column="meta" />
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+            <result property="deletedAt" column="deleted_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        plan_id,user_id,title,note,priority,start_at,
+        end_at,completed_at,status,repeat_rule,list_id,
+        display_parent_plan_id,display_order,meta,created_at,updated_at,
+        deleted_at
+    </sql>
+</mapper>

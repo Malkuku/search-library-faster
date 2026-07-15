@@ -1,0 +1,44 @@
+server:
+  port: 8081
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: starter
+  profiles:
+    active: dev
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: ${app.datasource.url}
+    username: ${app.datasource.username}
+    password: ${app.datasource.password}
+  data:
+    redis:
+      host: ${app.redis.host}
+      port: ${app.redis.port}
+      username: ${app.redis.username}
+      database: ${app.redis.database}
+      password: ${app.redis.password:}
+      timeout: ${app.redis.timeout}
+
+app:
+  jwt:
+    secret: ${app.jwt.secret}
+    expiration: ${app.jwt.expiration}
+  oauth2:
+    github:
+      app-id: ${app.oauth2.github.app-id:}
+      client-id: ${app.oauth2.github.client-id:}
+      client-secret: ${app.oauth2.github.client-secret:}
+      redirect-uri: ${app.oauth2.github.redirect-uri:http://localhost:5173/auth/oauth/callback/github}
+      authorize-uri: ${app.oauth2.github.authorize-uri:https://github.com/login/oauth/authorize}
+      token-uri: ${app.oauth2.github.token-uri:https://github.com/login/oauth/access_token}
+      user-uri: ${app.oauth2.github.user-uri:https://api.github.com/user}
+
+mybatis-plus:
+  global-config:
+    db-config:
+      logic-delete-field: deletedAt
+      logic-delete-value: now()
+      logic-not-delete-value: 'null'

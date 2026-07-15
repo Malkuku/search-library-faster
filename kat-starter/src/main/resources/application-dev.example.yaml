@@ -1,0 +1,18 @@
+app:
+  datasource:
+    url: jdbc:postgresql://ipaddr:5432/postgres
+    username:
+    password:
+  redis:
+    host:
+    port: 6379
+    username:
+    database: 0
+    timeout: 2s
+  jwt:
+    secret:
+    expiration: 2h
+  oauth2:
+    github:
+      client-secret:
+      redirect-uri:

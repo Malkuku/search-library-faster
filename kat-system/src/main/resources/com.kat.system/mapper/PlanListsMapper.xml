@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kat.system.mapper.PlanListsMapper">
+
+    <resultMap id="BaseResultMap" type="com.kat.system.domain.entity.PlanLists">
+            <id property="listId" column="list_id" />
+            <result property="userId" column="user_id" />
+            <result property="name" column="name" />
+            <result property="color" column="color" />
+            <result property="description" column="description" />
+            <result property="sortOrder" column="sort_order" />
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+            <result property="deletedAt" column="deleted_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        list_id,user_id,name,color,description,sort_order,
+        created_at,updated_at,deleted_at
+    </sql>
+</mapper>

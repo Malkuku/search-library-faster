@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.kat.system.mapper.UsersMapper">
+
+    <resultMap id="BaseResultMap" type="com.kat.system.domain.entity.Users">
+            <id property="userId" column="user_id" />
+            <result property="username" column="username" />
+            <result property="passwordHash" column="password_hash" />
+            <result property="displayName" column="display_name" />
+            <result property="status" column="status" typeHandler="com.baomidou.mybatisplus.core.handlers.MybatisEnumTypeHandler"/>
+            <result property="createdAt" column="created_at" />
+            <result property="updatedAt" column="updated_at" />
+            <result property="deletedAt" column="deleted_at" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        user_id, username, password_hash, display_name, status,
+        created_at, updated_at, deleted_at
+    </sql>
+</mapper>
