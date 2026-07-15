@@ -1,5 +1,5 @@
 server:
-  port: 8081
+  port: 8082
   servlet:
     context-path: /api
 
@@ -13,6 +13,8 @@ spring:
     url: ${app.datasource.url}
     username: ${app.datasource.username}
     password: ${app.datasource.password}
+    hikari:
+      schema: db_kat_search_library
   data:
     redis:
       host: ${app.redis.host}
@@ -37,6 +39,8 @@ app:
       user-uri: ${app.oauth2.github.user-uri:https://api.github.com/user}
 
 mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
   global-config:
     db-config:
       logic-delete-field: deletedAt

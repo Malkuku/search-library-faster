@@ -1,6 +1,6 @@
 app:
   datasource:
-    url: jdbc:postgresql://ipaddr:5432/postgres
+    url: jdbc:postgresql://ipaddr:5432/postgres?currentSchema=db_kat_search_library
     username:
     password:
   redis:
