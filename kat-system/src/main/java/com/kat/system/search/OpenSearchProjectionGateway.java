@@ -3,6 +3,7 @@ package com.kat.system.search;
 import com.kat.system.ingest.IngestErrorCode;
 import com.kat.system.ingest.IngestException;
 import org.opensearch.client.opensearch.OpenSearchClient;
+import org.opensearch.client.opensearch._types.OpenSearchException;
 import org.opensearch.client.opensearch._types.FieldValue;
 import org.opensearch.client.opensearch._types.Refresh;
 import org.opensearch.client.opensearch.core.BulkRequest;
@@ -10,6 +11,12 @@ import org.opensearch.client.opensearch.core.BulkResponse;
 import org.opensearch.client.opensearch.core.UpdateByQueryRequest;
 import org.opensearch.client.opensearch.core.UpdateByQueryResponse;
 import org.opensearch.client.opensearch.core.search.Hit;
+import org.opensearch.client.opensearch.indices.ExistsRequest;
+import org.opensearch.client.opensearch.indices.GetAliasRequest;
+import org.opensearch.client.opensearch.indices.GetAliasResponse;
+import org.opensearch.client.opensearch.indices.PutAliasRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -21,6 +28,8 @@ import java.util.UUID;
 @Component
 public class OpenSearchProjectionGateway implements SearchProjectionGateway, SearchIndexGateway {
 
+    private static final Logger log = LoggerFactory.getLogger(OpenSearchProjectionGateway.class);
+
     private final OpenSearchClient client;
 
     public OpenSearchProjectionGateway(OpenSearchClient client) {
@@ -30,19 +39,47 @@ public class OpenSearchProjectionGateway implements SearchProjectionGateway, Sea
     @Override
     public void ensureIndex() {
         try {
-            boolean exists = client.indices().exists(request -> request.index(OpenSearchProjectionMapping.INDEX)).value();
+            boolean exists = client.indices()
+                    .exists(ExistsRequest.of(request -> request.index(OpenSearchProjectionMapping.INDEX)))
+                    .value();
             if (!exists) {
                 client.indices().create(request -> request
                         .index(OpenSearchProjectionMapping.INDEX)
                         .settings(OpenSearchProjectionMapping.settings())
                         .mappings(OpenSearchProjectionMapping.mappings()));
             }
-            client.indices().putAlias(request -> request
-                    .index(OpenSearchProjectionMapping.INDEX)
-                    .name(OpenSearchProjectionMapping.ALIAS));
-        } catch (IOException exception) {
+            putAlias(OpenSearchProjectionMapping.INDEX, true);
+            markOtherAliasIndicesReadOnly();
+        } catch (IOException | OpenSearchException exception) {
             throw failure("Failed to create or validate OpenSearch chunk index", exception);
         }
+    }
+
+    private void markOtherAliasIndicesReadOnly() throws IOException {
+        GetAliasResponse aliases;
+        try {
+            aliases = client.indices().getAlias(GetAliasRequest.of(request -> request.name(OpenSearchProjectionMapping.ALIAS)));
+        } catch (OpenSearchException exception) {
+            if (exception.status() == 404) {
+                log.warn("OpenSearch alias was not found while normalizing write index metadata. alias={}, writeIndex={}",
+                        OpenSearchProjectionMapping.ALIAS, OpenSearchProjectionMapping.INDEX);
+                return;
+            }
+            throw exception;
+        }
+        for (String index : aliases.result().keySet()) {
+            if (OpenSearchProjectionMapping.INDEX.equals(index)) {
+                continue;
+            }
+            putAlias(index, false);
+        }
+    }
+
+    private void putAlias(String index, boolean writeIndex) throws IOException {
+        client.indices().putAlias(PutAliasRequest.of(request -> request
+                .index(index)
+                .name(OpenSearchProjectionMapping.ALIAS)
+                .isWriteIndex(writeIndex)));
     }
 
     @Override

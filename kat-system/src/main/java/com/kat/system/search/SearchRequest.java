@@ -1,6 +1,8 @@
 package com.kat.system.search;
 
-public record SearchRequest(String query, Integer page, Integer pageSize) {
+import com.fasterxml.jackson.annotation.JsonAlias;
+
+public record SearchRequest(String query, @JsonAlias("pageNum") Integer page, Integer pageSize) {
     int normalizedPage() {
         return page == null ? 1 : page;
     }

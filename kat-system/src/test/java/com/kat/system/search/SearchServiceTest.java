@@ -1,5 +1,6 @@
 package com.kat.system.search;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kat.system.mapper.DocumentMapper;
 import org.junit.jupiter.api.Test;
 
@@ -70,6 +71,35 @@ class SearchServiceTest {
         assertThat(document.chunks())
                 .extracting(SearchChunkResult::ordinal)
                 .containsExactly(1, 2, 3);
+    }
+
+    @Test
+    void paginatesGroupedDocumentsInsteadOfDocumentChunks() {
+        UUID documentId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        Fixture fixture = fixture(List.of(
+                hit(documentId, versionId, 1.0D, 0),
+                hit(documentId, versionId, 8.0D, 1),
+                hit(documentId, versionId, 3.0D, 2)
+        ), List.of(snapshot(documentId, versionId, null)));
+
+        SearchResponse firstPage = fixture.service.search(new SearchRequest("搜索", 1, 1));
+        SearchResponse secondPage = fixture.service.search(new SearchRequest("搜索", 2, 1));
+
+        assertThat(firstPage.totalDocuments()).isEqualTo(1);
+        assertThat(firstPage.documents()).hasSize(1);
+        assertThat(firstPage.documents().getFirst().chunks()).hasSize(3);
+        assertThat(secondPage.documents()).isEmpty();
+    }
+
+    @Test
+    void acceptsPageNumAliasFromCommonPageQueryCallers() throws Exception {
+        SearchRequest request = new ObjectMapper().readValue(
+                "{\"query\":\"搜索\",\"pageNum\":1,\"pageSize\":1}",
+                SearchRequest.class);
+
+        assertThat(request.normalizedPage()).isEqualTo(1);
+        assertThat(request.normalizedPageSize()).isEqualTo(1);
     }
 
     @Test
