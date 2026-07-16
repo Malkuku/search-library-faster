@@ -56,6 +56,24 @@ class LocalPdfStorageTest {
                         exception -> assertThat(exception.errorCode()).isEqualTo(IngestErrorCode.FILE_TOO_LARGE));
     }
 
+    @Test
+    void reportsReadDiagnosticWhenStoredFileCannotBeOpened() {
+        LocalPdfStorage storage = new LocalPdfStorage(properties(root));
+
+        assertThatThrownBy(() -> storage.open("documents/missing/source.docx"))
+                .isInstanceOfSatisfying(IngestException.class, exception -> {
+                    assertThat(exception.errorCode()).isEqualTo(IngestErrorCode.STORAGE_READ_FAILED);
+                    assertThat(exception.getMessage()).contains(
+                            "storageKey=documents/missing/source.docx",
+                            "resolvedPath=" + root.resolve("documents/missing/source.docx"),
+                            "exists=false",
+                            "regularFile=false",
+                            "readable=false",
+                            "exceptionType=java.nio.file.NoSuchFileException"
+                    );
+                });
+    }
+
     private StorageProperties properties(Path path) {
         StorageProperties properties = new StorageProperties();
         properties.setRoot(path);

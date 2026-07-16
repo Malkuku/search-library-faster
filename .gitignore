@@ -35,6 +35,7 @@ build/
 
 ### Local profile config ###
 application-dev.yaml
+application-server.yaml
 
 设计方案/
 SmokeFish-test/reports/

@@ -2,6 +2,8 @@ package com.kat.system.storage;
 
 import com.kat.system.ingest.IngestErrorCode;
 import com.kat.system.ingest.IngestException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -19,6 +21,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 public class LocalPdfStorage {
+
+    private static final Logger log = LoggerFactory.getLogger(LocalPdfStorage.class);
 
     public static final long MAX_PDF_BYTES = 50L * 1024 * 1024;
 
@@ -77,9 +81,11 @@ public class LocalPdfStorage {
         try {
             return Files.newInputStream(path);
         } catch (IOException exception) {
+            StorageReadDiagnostic diagnostic = StorageReadDiagnostic.from(storageKey, path, exception);
+            log.error("Failed to open stored source file. {}", diagnostic, exception);
             throw new IngestException(
                     IngestErrorCode.STORAGE_READ_FAILED,
-                    "Failed to open stored source file " + storageKey,
+                    "Failed to open stored source file " + storageKey + ". " + diagnostic,
                     exception
             );
         }
@@ -170,6 +176,38 @@ public class LocalPdfStorage {
             Files.deleteIfExists(temporary);
         } catch (IOException cleanupFailure) {
             failure.addSuppressed(cleanupFailure);
+        }
+    }
+
+    private record StorageReadDiagnostic(String storageKey,
+                                         Path resolvedPath,
+                                         boolean exists,
+                                         boolean regularFile,
+                                         boolean readable,
+                                         String exceptionType,
+                                         String exceptionMessage) {
+
+        static StorageReadDiagnostic from(String storageKey, Path path, IOException exception) {
+            return new StorageReadDiagnostic(
+                    storageKey,
+                    path,
+                    Files.exists(path),
+                    Files.isRegularFile(path),
+                    Files.isReadable(path),
+                    exception.getClass().getName(),
+                    exception.getMessage()
+            );
+        }
+
+        @Override
+        public String toString() {
+            return "storageKey=" + storageKey
+                    + ", resolvedPath=" + resolvedPath
+                    + ", exists=" + exists
+                    + ", regularFile=" + regularFile
+                    + ", readable=" + readable
+                    + ", exceptionType=" + exceptionType
+                    + ", exceptionMessage=" + exceptionMessage;
         }
     }
 }
