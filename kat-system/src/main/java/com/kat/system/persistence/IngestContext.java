@@ -11,5 +11,7 @@ public class IngestContext {
     private String title;
     private OffsetDateTime deletedAt;
     private String storageKey;
+    private String sourceContent;
     private String sourceType;
+    private String mediaType;
 }

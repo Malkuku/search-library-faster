@@ -4,7 +4,11 @@ import com.kat.system.config.WorkerProperties;
 import com.kat.system.document.chunk.ChunkingResult;
 import com.kat.system.document.chunk.DocumentChunker;
 import com.kat.system.document.chunk.PageText;
+import com.kat.system.document.chunk.SourceBlock;
+import com.kat.system.document.docx.DocxBlockParser;
 import com.kat.system.document.pdf.PdfPageParser;
+import com.kat.system.document.richtext.HtmlBlockParser;
+import com.kat.system.document.richtext.MarkdownBlockParser;
 import com.kat.system.entity.DocumentJobEntity;
 import com.kat.system.persistence.IngestContext;
 import com.kat.system.persistence.IngestPersistence;
@@ -23,6 +27,9 @@ public class IngestJobProcessor {
     private final IngestPersistence persistence;
     private final LocalPdfStorage storage;
     private final PdfPageParser parser;
+    private final DocxBlockParser docxParser;
+    private final HtmlBlockParser htmlParser;
+    private final MarkdownBlockParser markdownParser;
     private final DocumentChunker chunker;
     private final SearchProjectionGateway projections;
     private final long leaseSeconds;
@@ -30,12 +37,18 @@ public class IngestJobProcessor {
     public IngestJobProcessor(IngestPersistence persistence,
                               LocalPdfStorage storage,
                               PdfPageParser parser,
+                              DocxBlockParser docxParser,
+                              HtmlBlockParser htmlParser,
+                              MarkdownBlockParser markdownParser,
                               DocumentChunker chunker,
                               SearchProjectionGateway projections,
                               WorkerProperties workerProperties) {
         this.persistence = persistence;
         this.storage = storage;
         this.parser = parser;
+        this.docxParser = docxParser;
+        this.htmlParser = htmlParser;
+        this.markdownParser = markdownParser;
         this.chunker = chunker;
         this.projections = projections;
         this.leaseSeconds = workerProperties.getLeaseDuration().toSeconds();
@@ -50,16 +63,13 @@ public class IngestJobProcessor {
             UUID versionId = UUID.fromString(context.getDocumentVersionId());
             persistence.prepareVersionForProcessing(documentId, versionId);
 
-            stage = "PARSING_PDF";
+            stage = parsingStage(context);
             updateStage(job, workerId, stage);
-            List<PageText> pages;
-            try (InputStream input = storage.open(context.getStorageKey())) {
-                pages = parser.parse(input);
-            }
+            List<SourceBlock> blocks = parse(context);
 
             stage = "CHUNKING";
             updateStage(job, workerId, stage);
-            ChunkingResult chunking = chunker.chunk(versionId, pages);
+            ChunkingResult chunking = chunker.chunkBlocks(versionId, blocks);
 
             stage = "PERSISTING_CHUNKS";
             updateStage(job, workerId, stage);
@@ -124,5 +134,44 @@ public class IngestJobProcessor {
 
     private void updateStage(DocumentJobEntity job, String workerId, String stage) {
         persistence.updateStage(UUID.fromString(job.getDocumentJobId()), workerId, stage, leaseSeconds);
+    }
+
+    private String parsingStage(IngestContext context) {
+        return switch (context.getSourceType()) {
+            case "PDF" -> "PARSING_PDF";
+            case "DOCX" -> "PARSING_DOCX";
+            case "RICH_TEXT" -> "PARSING_RICH_TEXT";
+            default -> "PARSING_SOURCE";
+        };
+    }
+
+    private List<SourceBlock> parse(IngestContext context) throws Exception {
+        return switch (context.getSourceType()) {
+            case "PDF" -> {
+                try (InputStream input = storage.open(context.getStorageKey())) {
+                    List<PageText> pages = parser.parse(input);
+                    yield pages.stream().map(PageText::toSourceBlock).toList();
+                }
+            }
+            case "DOCX" -> {
+                try (InputStream input = storage.open(context.getStorageKey())) {
+                    yield docxParser.parse(input);
+                }
+            }
+            case "RICH_TEXT" -> parseRichText(context);
+            default -> throw new IngestException(IngestErrorCode.UNEXPECTED_ERROR,
+                    "Unsupported source type: " + context.getSourceType());
+        };
+    }
+
+    private List<SourceBlock> parseRichText(IngestContext context) {
+        if ("text/html".equalsIgnoreCase(context.getMediaType())) {
+            return htmlParser.parse(context.getSourceContent());
+        }
+        if ("text/markdown".equalsIgnoreCase(context.getMediaType())) {
+            return markdownParser.parse(context.getSourceContent());
+        }
+        throw new IngestException(IngestErrorCode.INVALID_RICH_TEXT,
+                "Unsupported rich text media type: " + context.getMediaType());
     }
 }

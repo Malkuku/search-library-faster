@@ -6,7 +6,7 @@ import org.opensearch.client.opensearch.indices.IndexSettings;
 
 public final class OpenSearchProjectionMapping {
 
-    public static final String INDEX = "library-chunks-v1";
+    public static final String INDEX = "library-chunks-v2";
     public static final String ALIAS = "library-chunks";
 
     private OpenSearchProjectionMapping() {
@@ -38,6 +38,8 @@ public final class OpenSearchProjectionMapping {
                         .fields("cjk", field -> field.text(cjk -> cjk.analyzer("cjk")))))
                 .properties("ordinal", property -> property.integer(integer -> integer))
                 .properties("pageNumber", property -> property.integer(integer -> integer))
+                .properties("anchorId", property -> property.keyword(keyword -> keyword))
+                .properties("structurePath", property -> property.text(text -> text.analyzer("library_icu")))
                 .properties("isPublished", property -> property.boolean_(bool -> bool)));
     }
 }

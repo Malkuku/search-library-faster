@@ -14,5 +14,7 @@ public class ContentChunkEntity {
     private Integer startOffset;
     private Integer endOffset;
     private Integer pageNumber;
+    private String anchorId;
+    private String[] structurePath;
     private OffsetDateTime createdAt;
 }

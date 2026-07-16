@@ -1,6 +1,7 @@
 package com.kat.system.document.chunk;
 
 import java.util.Objects;
+import java.util.List;
 import java.util.UUID;
 
 public record ContentChunkDraft(
@@ -10,7 +11,9 @@ public record ContentChunkDraft(
         int ordinal,
         int startOffset,
         int endOffset,
-        int pageNumber
+        Integer pageNumber,
+        String anchorId,
+        List<String> structurePath
 ) {
 
     public ContentChunkDraft {
@@ -26,8 +29,18 @@ public record ContentChunkDraft(
         if (startOffset < 0 || endOffset <= startOffset) {
             throw new IllegalArgumentException("offsets must define a non-empty range");
         }
-        if (pageNumber < 1) {
+        if (pageNumber != null && pageNumber < 1) {
             throw new IllegalArgumentException("pageNumber must be positive");
         }
+        if (anchorId != null && anchorId.isBlank()) {
+            anchorId = null;
+        }
+        structurePath = List.copyOf(Objects.requireNonNullElse(structurePath, List.of()));
+    }
+
+    public ContentChunkDraft(UUID contentChunkId, UUID documentVersionId, String content, int ordinal,
+                             int startOffset, int endOffset, int pageNumber) {
+        this(contentChunkId, documentVersionId, content, ordinal, startOffset, endOffset,
+                pageNumber, null, List.of());
     }
 }

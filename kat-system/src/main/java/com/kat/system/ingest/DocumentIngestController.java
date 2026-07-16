@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +31,13 @@ public class DocumentIngestController {
             @RequestParam("file") MultipartFile file) {
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(Result.success(service.createInitial(title, file), "摄取任务已创建"));
+    }
+
+    @PostMapping(path = "/documents/rich-text", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Result<InitialIngestResponse>> createRichText(
+            @RequestBody RichTextCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(Result.success(service.createInitialRichText(request), "摄取任务已创建"));
     }
 
     @GetMapping("/jobs/{jobId}")

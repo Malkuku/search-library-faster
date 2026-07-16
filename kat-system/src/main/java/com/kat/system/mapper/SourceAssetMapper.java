@@ -11,21 +11,24 @@ public interface SourceAssetMapper {
     @Insert("""
             INSERT INTO db_kat_search_library.source_assets(
               source_asset_id, document_version_id, source_type, media_type, storage_key,
-              source_content_hash, original_file_name, byte_size)
+              source_content, source_content_hash, original_file_name, byte_size)
             VALUES (CAST(#{sourceAssetId} AS uuid), CAST(#{versionId} AS uuid),
-                    'PDF', 'application/pdf', #{storageKey},
-                    #{sourceContentHash}, #{originalFileName}, #{byteSize})
+                    #{sourceType}, #{mediaType}, #{storageKey},
+                    #{sourceContent}, #{sourceContentHash}, #{originalFileName}, #{byteSize})
             """)
-    int insertPdf(@Param("sourceAssetId") String sourceAssetId,
-                  @Param("versionId") String versionId,
-                  @Param("storageKey") String storageKey,
-                  @Param("sourceContentHash") String sourceContentHash,
-                  @Param("originalFileName") String originalFileName,
-                  @Param("byteSize") long byteSize);
+    int insertInitial(@Param("sourceAssetId") String sourceAssetId,
+                      @Param("versionId") String versionId,
+                      @Param("sourceType") String sourceType,
+                      @Param("mediaType") String mediaType,
+                      @Param("storageKey") String storageKey,
+                      @Param("sourceContent") String sourceContent,
+                      @Param("sourceContentHash") String sourceContentHash,
+                      @Param("originalFileName") String originalFileName,
+                      @Param("byteSize") Long byteSize);
 
     @Select("""
             SELECT d.document_id, v.document_version_id, d.title, d.deleted_at,
-                   s.storage_key, s.source_type
+                   s.storage_key, s.source_content, s.source_type, s.media_type
             FROM db_kat_search_library.document_versions v
             JOIN db_kat_search_library.documents d ON d.document_id = v.document_id
             JOIN db_kat_search_library.source_assets s ON s.document_version_id = v.document_version_id

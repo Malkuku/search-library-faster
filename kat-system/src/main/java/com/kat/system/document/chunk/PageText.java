@@ -10,4 +10,8 @@ public record PageText(int pageNumber, String text) {
         }
         Objects.requireNonNull(text, "text must not be null");
     }
+
+    public SourceBlock toSourceBlock() {
+        return SourceBlock.page(pageNumber, text);
+    }
 }

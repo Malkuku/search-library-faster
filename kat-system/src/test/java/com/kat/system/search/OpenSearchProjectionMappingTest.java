@@ -17,7 +17,7 @@ class OpenSearchProjectionMappingTest {
         var content = mappings.properties().get("content").text();
         var title = mappings.properties().get("title").text();
 
-        assertThat(OpenSearchProjectionMapping.INDEX).isEqualTo("library-chunks-v1");
+        assertThat(OpenSearchProjectionMapping.INDEX).isEqualTo("library-chunks-v2");
         assertThat(OpenSearchProjectionMapping.ALIAS).isEqualTo("library-chunks");
         assertThat(settings.numberOfShards()).isEqualTo(1);
         assertThat(settings.numberOfReplicas()).isZero();
@@ -27,6 +27,8 @@ class OpenSearchProjectionMappingTest {
         assertThat(content.analyzer()).isEqualTo("library_icu");
         assertThat(content.fields().get("cjk").text().analyzer()).isEqualTo("cjk");
         assertThat(title.fields().get("cjk").text().analyzer()).isEqualTo("cjk");
+        assertThat(mappings.properties().get("anchorId").isKeyword()).isTrue();
+        assertThat(mappings.properties().get("structurePath").text().analyzer()).isEqualTo("library_icu");
         assertThat(mappings.properties().get("isPublished").isBoolean()).isTrue();
     }
 }

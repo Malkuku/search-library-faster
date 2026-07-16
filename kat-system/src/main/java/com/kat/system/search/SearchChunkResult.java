@@ -10,6 +10,8 @@ public record SearchChunkResult(
         String snippet,
         List<String> highlights,
         Integer pageNumber,
+        String anchorId,
+        List<String> structurePath,
         int ordinal
 ) {
 }

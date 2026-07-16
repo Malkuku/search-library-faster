@@ -48,10 +48,13 @@ public class IngestPersistence {
                 command.processingConfigHash(),
                 command.versionFingerprint()
         ), "insert document version");
-        requireOne(sourceAssetMapper.insertPdf(
+        requireOne(sourceAssetMapper.insertInitial(
                 command.sourceAssetId().toString(),
                 command.versionId().toString(),
+                command.sourceType(),
+                command.mediaType(),
                 command.storageKey(),
+                command.sourceContent(),
                 command.sourceContentHash(),
                 command.originalFilename(),
                 command.byteSize()
@@ -107,6 +110,8 @@ public class IngestPersistence {
             entity.setStartOffset(draft.startOffset());
             entity.setEndOffset(draft.endOffset());
             entity.setPageNumber(draft.pageNumber());
+            entity.setAnchorId(draft.anchorId());
+            entity.setStructurePath(draft.structurePath().toArray(String[]::new));
             requireOne(chunkMapper.insert(entity), "insert content chunk " + draft.ordinal());
         }
     }

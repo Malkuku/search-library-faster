@@ -18,7 +18,9 @@ public class IngestExceptionHandler {
     public ResponseEntity<Result<Void>> handle(IngestException exception) {
         HttpStatus status = switch (exception.errorCode()) {
             case FILE_TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
-            case INVALID_PDF, PDF_NO_TEXT, PDF_PARSE_FAILED, STORAGE_PATH_INVALID -> HttpStatus.BAD_REQUEST;
+            case INVALID_PDF, INVALID_DOCX, INVALID_RICH_TEXT, PDF_NO_TEXT, PDF_PARSE_FAILED,
+                 DOCX_NO_TEXT, DOCX_PARSE_FAILED, RICH_TEXT_NO_TEXT, RICH_TEXT_PARSE_FAILED,
+                 STORAGE_PATH_INVALID -> HttpStatus.BAD_REQUEST;
             case JOB_STATE_CONFLICT -> HttpStatus.CONFLICT;
             default -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
@@ -29,9 +31,9 @@ public class IngestExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Result<Void>> handleOversizedMultipart(MaxUploadSizeExceededException exception) {
-        log.warn("Multipart request exceeded the configured 50 MB PDF limit", exception);
+        log.warn("Multipart request exceeded the configured 50 MB source file limit", exception);
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
                 .body(Result.error(HttpStatus.PAYLOAD_TOO_LARGE.value(),
-                        IngestErrorCode.FILE_TOO_LARGE.code() + ": PDF exceeds the 50 MB limit"));
+                        IngestErrorCode.FILE_TOO_LARGE.code() + ": Source file exceeds the 50 MB limit"));
     }
 }

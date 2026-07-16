@@ -175,6 +175,8 @@ public class OpenSearchProjectionGateway implements SearchProjectionGateway, Sea
                         snippet,
                         highlights,
                         integerValue(source, "pageNumber"),
+                        stringValue(source, "anchorId"),
+                        stringListValue(source, "structurePath"),
                         integerValue(source, "ordinal") == null ? 0 : integerValue(source, "ordinal")));
             }
             return hits;
@@ -207,5 +209,19 @@ public class OpenSearchProjectionGateway implements SearchProjectionGateway, Sea
             return number.intValue();
         }
         return value == null ? null : Integer.valueOf(value.toString());
+    }
+
+    private List<String> stringListValue(Map source, String field) {
+        Object value = source.get(field);
+        if (value instanceof List<?> list) {
+            return list.stream()
+                    .map(item -> item == null ? "" : item.toString())
+                    .filter(item -> !item.isBlank())
+                    .toList();
+        }
+        if (value == null || value.toString().isBlank()) {
+            return List.of();
+        }
+        return List.of(value.toString());
     }
 }

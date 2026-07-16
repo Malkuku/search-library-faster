@@ -10,7 +10,9 @@ import java.util.UUID;
 public final class ProcessingIdentity {
 
     public static final String PROCESSING_CONFIG = "{\"maxChunkChars\":800,\"normalizer\":\"nfc-lf-horizontal-v1\","
-            + "\"overlapChars\":100,\"parser\":\"pdfbox-3.0.7\",\"splitter\":\"langchain4j-recursive\"}";
+            + "\"overlapChars\":100,\"parsers\":{\"docx\":\"poi-ooxml-5.4.1\",\"html\":\"jsoup-1.21.1\","
+            + "\"markdown\":\"flexmark-0.64.8\",\"pdf\":\"pdfbox-3.0.7\"},"
+            + "\"splitter\":\"langchain4j-recursive\"}";
     public static final String PROCESSING_CONFIG_HASH = sha256(PROCESSING_CONFIG.getBytes(StandardCharsets.UTF_8));
 
     private ProcessingIdentity() {

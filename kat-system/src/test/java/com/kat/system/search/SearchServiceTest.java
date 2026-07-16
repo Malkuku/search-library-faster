@@ -73,6 +73,22 @@ class SearchServiceTest {
     }
 
     @Test
+    void preservesAnchorAndStructurePathInChunkResults() {
+        UUID documentId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        Fixture fixture = fixture(
+                List.of(hit(documentId, versionId, 1.0D, 0, "sec-1", List.of("指南", "安装"))),
+                List.of(snapshot(documentId, versionId, null)));
+
+        SearchChunkResult chunk = fixture.service.search(new SearchRequest("安装", 1, 10))
+                .documents().getFirst().chunks().getFirst();
+
+        assertThat(chunk.pageNumber()).isEqualTo(1);
+        assertThat(chunk.anchorId()).isEqualTo("sec-1");
+        assertThat(chunk.structurePath()).containsExactly("指南", "安装");
+    }
+
+    @Test
     void validatesBlankQuery() {
         Fixture fixture = fixture(List.of(), List.of());
 
@@ -111,6 +127,11 @@ class SearchServiceTest {
     }
 
     private SearchIndexHit hit(UUID documentId, UUID versionId, double score, int ordinal) {
+        return hit(documentId, versionId, score, ordinal, null, List.of());
+    }
+
+    private SearchIndexHit hit(UUID documentId, UUID versionId, double score, int ordinal,
+                               String anchorId, List<String> structurePath) {
         return new SearchIndexHit(
                 UUID.randomUUID(),
                 documentId,
@@ -120,6 +141,8 @@ class SearchServiceTest {
                 null,
                 List.of(),
                 1,
+                anchorId,
+                structurePath,
                 ordinal);
     }
 

@@ -1,7 +1,10 @@
 package com.kat.system.config;
 
 import com.kat.system.document.chunk.DocumentChunker;
+import com.kat.system.document.docx.DocxBlockParser;
 import com.kat.system.document.pdf.PdfPageParser;
+import com.kat.system.document.richtext.HtmlBlockParser;
+import com.kat.system.document.richtext.MarkdownBlockParser;
 import com.kat.system.storage.LocalPdfStorage;
 import com.kat.system.storage.StorageProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -28,6 +31,21 @@ public class SystemInfrastructureConfiguration {
     @Bean
     PdfPageParser pdfPageParser() {
         return new PdfPageParser();
+    }
+
+    @Bean
+    DocxBlockParser docxBlockParser() {
+        return new DocxBlockParser();
+    }
+
+    @Bean
+    HtmlBlockParser htmlBlockParser() {
+        return new HtmlBlockParser();
+    }
+
+    @Bean
+    MarkdownBlockParser markdownBlockParser() {
+        return new MarkdownBlockParser();
     }
 
     @Bean

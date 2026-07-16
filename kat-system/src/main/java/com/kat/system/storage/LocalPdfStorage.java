@@ -38,8 +38,14 @@ public class LocalPdfStorage {
 
     public StoredPdf store(UUID documentId, UUID versionId, String originalFilename,
                            String contentType, long declaredSize, InputStream input) {
-        validateMetadata(originalFilename, contentType, declaredSize);
-        String storageKey = "documents/" + documentId + "/versions/" + versionId + "/source.pdf";
+        return new StoredPdf(store(documentId, versionId, SourceFileKind.PDF, originalFilename,
+                contentType, declaredSize, input));
+    }
+
+    public StoredSource store(UUID documentId, UUID versionId, SourceFileKind kind, String originalFilename,
+                              String contentType, long declaredSize, InputStream input) {
+        validateMetadata(kind, originalFilename, contentType, declaredSize);
+        String storageKey = "documents/" + documentId + "/versions/" + versionId + "/" + kind.storedName();
         Path target = resolve(storageKey);
         Path temporary = target.resolveSibling(target.getFileName() + ".part-" + UUID.randomUUID());
         try {
@@ -48,17 +54,17 @@ public class LocalPdfStorage {
             long byteSize;
             try (InputStream buffered = new BufferedInputStream(input);
                  OutputStream output = Files.newOutputStream(temporary)) {
-                byteSize = copyValidatedPdf(buffered, output, digest);
+                byteSize = copyValidated(buffered, output, digest, kind);
             }
             moveAtomically(temporary, target);
-            return new StoredPdf(storageKey, HexFormat.of().formatHex(digest.digest()), byteSize);
+            return new StoredSource(storageKey, HexFormat.of().formatHex(digest.digest()), byteSize);
         } catch (IngestException exception) {
             deleteTemporary(temporary, exception);
             throw exception;
         } catch (IOException | NoSuchAlgorithmException exception) {
             IngestException failure = new IngestException(
                     IngestErrorCode.STORAGE_WRITE_FAILED,
-                    "Failed to store PDF at key " + storageKey,
+                    "Failed to store source file at key " + storageKey,
                     exception
             );
             deleteTemporary(temporary, failure);
@@ -73,7 +79,7 @@ public class LocalPdfStorage {
         } catch (IOException exception) {
             throw new IngestException(
                     IngestErrorCode.STORAGE_READ_FAILED,
-                    "Failed to open stored PDF " + storageKey,
+                    "Failed to open stored source file " + storageKey,
                     exception
             );
         }
@@ -86,7 +92,7 @@ public class LocalPdfStorage {
         } catch (IOException exception) {
             throw new IngestException(
                     IngestErrorCode.STORAGE_WRITE_FAILED,
-                    "Failed to remove stored PDF " + storageKey,
+                    "Failed to remove stored source file " + storageKey,
                     exception
             );
         }
@@ -107,28 +113,34 @@ public class LocalPdfStorage {
         return resolved;
     }
 
-    private void validateMetadata(String filename, String contentType, long declaredSize) {
-        if (filename == null || !filename.toLowerCase(Locale.ROOT).endsWith(".pdf")
-                || !"application/pdf".equalsIgnoreCase(contentType)) {
-            throw new IngestException(IngestErrorCode.INVALID_PDF, "Only application/pdf files are accepted");
+    private void validateMetadata(SourceFileKind kind, String filename, String contentType, long declaredSize) {
+        if (filename == null || !filename.toLowerCase(Locale.ROOT).endsWith(kind.extension())
+                || !kind.mediaType().equalsIgnoreCase(contentType)) {
+            throw new IngestException(kind.invalidErrorCode(),
+                    "Only " + kind.mediaType() + " files are accepted");
         }
         if (declaredSize <= 0) {
-            throw new IngestException(IngestErrorCode.INVALID_PDF, "PDF must not be empty");
+            throw new IngestException(kind.invalidErrorCode(), kind.sourceType() + " file must not be empty");
         }
         if (declaredSize > maxPdfBytes) {
-            throw new IngestException(IngestErrorCode.FILE_TOO_LARGE, "PDF exceeds the 50 MB limit");
+            throw new IngestException(IngestErrorCode.FILE_TOO_LARGE,
+                    kind.sourceType() + " exceeds the 50 MB limit");
         }
     }
 
-    private long copyValidatedPdf(InputStream input, OutputStream output, MessageDigest digest) throws IOException {
-        byte[] header = input.readNBytes(5);
-        if (header.length != 5 || header[0] != '%' || header[1] != 'P' || header[2] != 'D'
-                || header[3] != 'F' || header[4] != '-') {
-            throw new IngestException(IngestErrorCode.INVALID_PDF, "File does not have a PDF signature");
+    private long copyValidated(InputStream input, OutputStream output, MessageDigest digest,
+                               SourceFileKind kind) throws IOException {
+        long total = 0;
+        if (kind.validatePdfSignature()) {
+            byte[] header = input.readNBytes(5);
+            if (header.length != 5 || header[0] != '%' || header[1] != 'P' || header[2] != 'D'
+                    || header[3] != 'F' || header[4] != '-') {
+                throw new IngestException(IngestErrorCode.INVALID_PDF, "File does not have a PDF signature");
+            }
+            output.write(header);
+            digest.update(header);
+            total = header.length;
         }
-        output.write(header);
-        digest.update(header);
-        long total = header.length;
         byte[] buffer = new byte[8192];
         for (int read; (read = input.read(buffer)) >= 0; ) {
             if (read == 0) {
@@ -136,7 +148,8 @@ public class LocalPdfStorage {
             }
             total += read;
             if (total > maxPdfBytes) {
-                throw new IngestException(IngestErrorCode.FILE_TOO_LARGE, "PDF exceeds the 50 MB limit");
+                throw new IngestException(IngestErrorCode.FILE_TOO_LARGE,
+                        kind.sourceType() + " exceeds the 50 MB limit");
             }
             output.write(buffer, 0, read);
             digest.update(buffer, 0, read);

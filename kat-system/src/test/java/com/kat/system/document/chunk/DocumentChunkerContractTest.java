@@ -134,6 +134,23 @@ class DocumentChunkerContractTest {
         }
     }
 
+    @Test
+    void preservesAnchorAndMultilevelStructurePathFromSourceBlocks() {
+        ChunkingResult result = chunker.chunkBlocks(VERSION_ID, List.of(
+                SourceBlock.located("安装章节正文", "install", List.of("指南", "安装")),
+                SourceBlock.located("配置章节正文", null, List.of("指南", "配置"))
+        ));
+
+        assertThat(result.chunks()).hasSize(2);
+        assertThat(result.chunks().get(0).anchorId()).isEqualTo("install");
+        assertThat(result.chunks().get(0).structurePath()).containsExactly("指南", "安装");
+        assertThat(result.chunks().get(1).anchorId()).isNull();
+        assertThat(result.chunks().get(1).structurePath()).containsExactly("指南", "配置");
+        assertThat(result.chunks()).allSatisfy(chunk ->
+                assertThat(chunk.content()).isEqualTo(
+                        result.extractedText().substring(chunk.startOffset(), chunk.endOffset())));
+    }
+
     private static String paragraphs(String sentence, int repetitions) {
         return String.join("\n\n", IntStream.range(0, repetitions)
                 .mapToObj(index -> sentence + index)

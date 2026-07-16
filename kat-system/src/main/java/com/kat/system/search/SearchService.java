@@ -161,6 +161,8 @@ public class SearchService {
                             fallbackSnippet(hit),
                             hit.highlights() == null ? List.of() : hit.highlights(),
                             hit.pageNumber(),
+                            hit.anchorId(),
+                            hit.structurePath() == null ? List.of() : hit.structurePath(),
                             hit.ordinal()))
                     .toList();
             return new SearchDocumentResult(documentId, snapshot.getTitle(), snapshot.getSourceType(), score, results);

@@ -28,20 +28,24 @@ public final class DocumentChunker {
     }
 
     public ChunkingResult chunk(UUID documentVersionId, List<PageText> pages) {
+        return chunkBlocks(documentVersionId, pages.stream().map(PageText::toSourceBlock).toList());
+    }
+
+    public ChunkingResult chunkBlocks(UUID documentVersionId, List<SourceBlock> blocks) {
         Objects.requireNonNull(documentVersionId, "documentVersionId must not be null");
-        Objects.requireNonNull(pages, "pages must not be null");
+        Objects.requireNonNull(blocks, "blocks must not be null");
 
         StringBuilder extractedText = new StringBuilder();
         List<PendingChunk> pendingChunks = new ArrayList<>();
-        for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
-            PageText page = Objects.requireNonNull(pages.get(pageIndex), "page must not be null");
-            if (pageIndex > 0) {
+        for (int blockIndex = 0; blockIndex < blocks.size(); blockIndex++) {
+            SourceBlock block = Objects.requireNonNull(blocks.get(blockIndex), "block must not be null");
+            if (blockIndex > 0) {
                 extractedText.append('\n');
             }
-            int pageStartOffset = extractedText.length();
-            String normalizedPage = normalizer.normalize(page.text());
-            extractedText.append(normalizedPage);
-            pendingChunks.addAll(splitPage(page, normalizedPage, pageStartOffset));
+            int blockStartOffset = extractedText.length();
+            String normalizedBlock = normalizer.normalize(block.text());
+            extractedText.append(normalizedBlock);
+            pendingChunks.addAll(splitBlock(block, normalizedBlock, blockStartOffset));
         }
 
         String snapshot = extractedText.toString();
@@ -56,20 +60,22 @@ public final class DocumentChunker {
                         chunks.size(),
                         pending.startOffset(),
                         pending.endOffset(),
-                        pending.pageNumber()
+                        pending.pageNumber(),
+                        pending.anchorId(),
+                        pending.structurePath()
                 ));
             }
         }
         return new ChunkingResult(snapshot, chunks);
     }
 
-    private List<PendingChunk> splitPage(PageText page, String normalizedPage, int pageStartOffset) {
-        if (normalizedPage.isBlank()) {
+    private List<PendingChunk> splitBlock(SourceBlock block, String normalizedBlock, int blockStartOffset) {
+        if (normalizedBlock.isBlank()) {
             return List.of();
         }
 
-        List<TextSegment> segments = splitter.split(Document.from(normalizedPage));
-        CanonicalText source = CanonicalText.from(normalizedPage);
+        List<TextSegment> segments = splitter.split(Document.from(normalizedBlock));
+        CanonicalText source = CanonicalText.from(normalizedBlock);
         List<PendingChunk> chunks = new ArrayList<>(segments.size());
         int previousCanonicalStart = -1;
         int previousCanonicalEnd = -1;
@@ -88,9 +94,11 @@ public final class DocumentChunker {
             int localStart = source.originalStart(canonicalStart);
             int localEnd = source.originalEnd(canonicalEnd - 1);
             chunks.add(new PendingChunk(
-                    pageStartOffset + localStart,
-                    pageStartOffset + localEnd,
-                    page.pageNumber()
+                    blockStartOffset + localStart,
+                    blockStartOffset + localEnd,
+                    block.pageNumber(),
+                    block.anchorId(),
+                    block.structurePath()
             ));
             previousCanonicalStart = canonicalStart;
             previousCanonicalEnd = canonicalEnd;
@@ -98,7 +106,8 @@ public final class DocumentChunker {
         return chunks;
     }
 
-    private record PendingChunk(int startOffset, int endOffset, int pageNumber) {
+    private record PendingChunk(int startOffset, int endOffset, Integer pageNumber, String anchorId,
+                                List<String> structurePath) {
     }
 
     private record CanonicalText(String text, int[] originalStarts, int[] originalEnds) {
