@@ -1,10 +1,13 @@
 package com.kat.system.mapper;
 
 import com.kat.system.entity.DocumentEntity;
+import com.kat.system.search.SearchDocumentSnapshot;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
 
 public interface DocumentMapper {
 
@@ -20,6 +23,20 @@ public interface DocumentMapper {
             WHERE document_id = CAST(#{documentId} AS uuid)
             """)
     DocumentEntity selectDocument(@Param("documentId") String documentId);
+
+    @Select("""
+            <script>
+            SELECT d.document_id, d.current_version_id, d.title, d.deleted_at, s.source_type
+            FROM db_kat_search_library.documents d
+            LEFT JOIN db_kat_search_library.source_assets s
+              ON s.document_version_id = d.current_version_id
+            WHERE d.document_id IN
+            <foreach collection="documentIds" item="documentId" open="(" separator="," close=")">
+              CAST(#{documentId} AS uuid)
+            </foreach>
+            </script>
+            """)
+    List<SearchDocumentSnapshot> selectSearchSnapshots(@Param("documentIds") List<String> documentIds);
 
     @Update("""
             UPDATE db_kat_search_library.documents d

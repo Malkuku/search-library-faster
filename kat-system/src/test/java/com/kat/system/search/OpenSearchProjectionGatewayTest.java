@@ -8,7 +8,7 @@ import org.opensearch.client.opensearch.core.UpdateByQueryRequest;
 import org.opensearch.client.opensearch.core.UpdateByQueryResponse;
 
 import java.io.IOException;
-import java.util.List;
+import java.util.Collections;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -46,6 +46,6 @@ class OpenSearchProjectionGatewayTest {
         return UpdateByQueryResponse.of(builder -> builder
                 .updated(updated)
                 .versionConflicts(versionConflicts)
-                .failures(List.of()));
+                .failures(Collections.emptyList()));
     }
 }

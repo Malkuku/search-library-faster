@@ -3,6 +3,7 @@ package com.kat.system.config;
 import org.apache.hc.client5.http.auth.AuthScope;
 import org.apache.hc.client5.http.auth.UsernamePasswordCredentials;
 import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.auth.BasicCredentialsProvider;
 import org.apache.hc.client5.http.impl.nio.PoolingAsyncClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
@@ -48,6 +49,11 @@ public class OpenSearchClientConfiguration {
                 .setConnectTimeout(Timeout.ofMilliseconds(properties.getConnectTimeout().toMillis()))
                 .setSocketTimeout(Timeout.ofMilliseconds(properties.getSocketTimeout().toMillis()))
                 .build();
+        RequestConfig requestConfig = RequestConfig.custom()
+                .setConnectionRequestTimeout(Timeout.ofMilliseconds(properties.getConnectTimeout().toMillis()))
+                .setConnectTimeout(Timeout.ofMilliseconds(properties.getConnectTimeout().toMillis()))
+                .setResponseTimeout(Timeout.ofMilliseconds(properties.getSocketTimeout().toMillis()))
+                .build();
         ApacheHttpClient5TransportBuilder builder = ApacheHttpClient5TransportBuilder.builder(host);
         builder.setHttpClientConfigCallback(httpClientBuilder -> {
             PoolingAsyncClientConnectionManagerBuilder connectionManager =
@@ -68,6 +74,7 @@ public class OpenSearchClientConfiguration {
                 }
             }
             return httpClientBuilder
+                    .setDefaultRequestConfig(requestConfig)
                     .setDefaultCredentialsProvider(credentials)
                     .setConnectionManager(connectionManager.build());
         });

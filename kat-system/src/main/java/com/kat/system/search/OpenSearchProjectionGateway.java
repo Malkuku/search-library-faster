@@ -9,14 +9,17 @@ import org.opensearch.client.opensearch.core.BulkRequest;
 import org.opensearch.client.opensearch.core.BulkResponse;
 import org.opensearch.client.opensearch.core.UpdateByQueryRequest;
 import org.opensearch.client.opensearch.core.UpdateByQueryResponse;
+import org.opensearch.client.opensearch.core.search.Hit;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Component
-public class OpenSearchProjectionGateway implements SearchProjectionGateway {
+public class OpenSearchProjectionGateway implements SearchProjectionGateway, SearchIndexGateway {
 
     private final OpenSearchClient client;
 
@@ -133,11 +136,76 @@ public class OpenSearchProjectionGateway implements SearchProjectionGateway {
         }
     }
 
+    @Override
+    public List<SearchIndexHit> search(String query, int candidateLimit) {
+        try {
+            org.opensearch.client.opensearch.core.SearchResponse<Map> response = client.search(request -> request
+                            .index(OpenSearchProjectionMapping.ALIAS)
+                            .size(candidateLimit)
+                            .query(searchQuery -> searchQuery.bool(bool -> bool
+                                    .filter(filter -> filter.term(term -> term
+                                            .field("isPublished")
+                                            .value(FieldValue.of(true))))
+                                    .must(must -> must.multiMatch(multi -> multi
+                                            .query(query)
+                                            .fields(List.of("title^4", "content", "content.cjk^0.2"))))))
+                            .highlight(highlight -> highlight
+                                    .preTags("<em>")
+                                    .postTags("</em>")
+                                    .fields("content", field -> field
+                                            .fragmentSize(180)
+                                            .numberOfFragments(1))),
+                    Map.class);
+            List<SearchIndexHit> hits = new ArrayList<>(response.hits().hits().size());
+            for (Hit<Map> hit : response.hits().hits()) {
+                Map source = hit.source();
+                if (source == null) {
+                    continue;
+                }
+                List<String> highlights = hit.highlight() == null
+                        ? List.of()
+                        : hit.highlight().getOrDefault("content", List.of());
+                String snippet = highlights.isEmpty() ? null : highlights.getFirst();
+                hits.add(new SearchIndexHit(
+                        uuidValue(source, "contentChunkId"),
+                        uuidValue(source, "documentId"),
+                        uuidValue(source, "documentVersionId"),
+                        hit.score() == null ? 0.0D : hit.score(),
+                        stringValue(source, "content"),
+                        snippet,
+                        highlights,
+                        integerValue(source, "pageNumber"),
+                        integerValue(source, "ordinal") == null ? 0 : integerValue(source, "ordinal")));
+            }
+            return hits;
+        } catch (IOException exception) {
+            throw new SearchException(SearchErrorCode.OPENSEARCH_SEARCH_FAILED,
+                    "Failed to search OpenSearch chunk projections", exception);
+        }
+    }
+
     private boolean positive(Long value) {
         return value != null && value > 0;
     }
 
     private IngestException failure(String message, Exception cause) {
         return new IngestException(IngestErrorCode.OPENSEARCH_FAILED, message, cause);
+    }
+
+    private UUID uuidValue(Map source, String field) {
+        return UUID.fromString(stringValue(source, field));
+    }
+
+    private String stringValue(Map source, String field) {
+        Object value = source.get(field);
+        return value == null ? null : value.toString();
+    }
+
+    private Integer integerValue(Map source, String field) {
+        Object value = source.get(field);
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        return value == null ? null : Integer.valueOf(value.toString());
     }
 }
